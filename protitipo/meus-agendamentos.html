@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Meus Agendamentos — Kelly-Care</title>
+  <link rel="stylesheet" href="css/reset.css">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div id="header-placeholder"></div>
+  <main class="page-content container">
+    <div class="panel-header">
+      <h1>Meus Agendamentos</h1>
+      <a href="agendamento.html" class="btn btn-primary btn-sm">+ Novo agendamento</a>
+    </div>
+
+    <div class="info-box mb-2" style="font-size:.85rem">
+      📧 Você será notificado por e-mail sobre alterações nos seus agendamentos.
+    </div>
+
+    <!-- Filters (RF-005.4) -->
+    <div class="filter-box mb-2" style="padding:1rem">
+      <div style="display:flex;gap:1rem;flex-wrap:wrap;align-items:flex-end">
+        <div class="form-group mb-1" style="min-width:150px;flex:1">
+          <label for="f-status" style="font-size:.8rem">Status</label>
+          <select id="f-status" onchange="applyFilters()">
+            <option value="">Todos</option>
+            <option value="pending">Pendente</option>
+            <option value="scheduled">Agendado</option>
+            <option value="concluded">Concluído</option>
+            <option value="cancelled">Cancelado</option>
+            <option value="slot_unavailable">Não agendado</option>
+          </select>
+        </div>
+        <div class="form-group mb-1" style="min-width:140px;flex:1">
+          <label for="f-date-from" style="font-size:.8rem">De</label>
+          <input type="date" id="f-date-from" onchange="applyFilters()">
+        </div>
+        <div class="form-group mb-1" style="min-width:140px;flex:1">
+          <label for="f-date-to" style="font-size:.8rem">Até</label>
+          <input type="date" id="f-date-to" onchange="applyFilters()">
+        </div>
+        <div class="form-group mb-1" style="min-width:160px;flex:1">
+          <label for="f-service" style="font-size:.8rem">Serviço</label>
+          <select id="f-service" onchange="applyFilters()">
+            <option value="">Todos</option>
+          </select>
+        </div>
+        <div class="form-group mb-1" style="min-width:160px;flex:1">
+          <label for="f-attendant" style="font-size:.8rem">Atendente</label>
+          <select id="f-attendant" onchange="applyFilters()">
+            <option value="">Todos</option>
+          </select>
+        </div>
+        <button class="btn btn-outline btn-sm mb-1" id="btn-clear-filters" onclick="clearFilters()" style="display:none">
+          ✕ Limpar filtros
+        </button>
+      </div>
+    </div>
+
+    <div id="apt-list">
+      <div class="text-center text-muted" style="padding:2rem">Carregando…</div>
+    </div>
+  </main>
+
+  <!-- Modal: Cancelar agendamento -->
+  <div class="modal" id="modal-cancel" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <h2>Cancelar agendamento?</h2>
+      <p id="cancel-msg">Tem certeza que deseja cancelar este agendamento?</p>
+      <div class="modal-actions">
+        <button class="btn btn-outline" onclick="closeModal('modal-cancel')">Fechar</button>
+        <button class="btn btn-danger" id="confirm-cancel-btn">Cancelar agendamento</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Avaliar -->
+  <div class="modal" id="modal-review" role="dialog" aria-modal="true" aria-labelledby="review-modal-title">
+    <div class="modal-box">
+      <button class="modal-close" onclick="closeModal('modal-review')" aria-label="Fechar">✕</button>
+      <h2 id="review-modal-title">Avaliar serviço</h2>
+      <p id="review-service-name" style="color:var(--primary-dark);font-weight:600;margin-bottom:1rem"></p>
+      <form id="review-form">
+        <input type="hidden" id="review-apt-id">
+        <input type="hidden" id="review-service-id">
+        <div class="form-group">
+          <label>Nota <span style="color:var(--error)">*</span></label>
+          <div class="star-rating" role="radiogroup" aria-label="Nota de 1 a 5 estrelas">
+            <input type="radio" id="star5" name="rating" value="5" class="star-input">
+            <label for="star5" title="5 estrelas">★</label>
+            <input type="radio" id="star4" name="rating" value="4" class="star-input">
+            <label for="star4" title="4 estrelas">★</label>
+            <input type="radio" id="star3" name="rating" value="3" class="star-input">
+            <label for="star3" title="3 estrelas">★</label>
+            <input type="radio" id="star2" name="rating" value="2" class="star-input">
+            <label for="star2" title="2 estrelas">★</label>
+            <input type="radio" id="star1" name="rating" value="1" class="star-input">
+            <label for="star1" title="1 estrela">★</label>
+          </div>
+          <span class="form-error" id="rating-error" role="alert"></span>
+        </div>
+        <div class="form-group">
+          <label for="review-comment">Comentário (opcional)</label>
+          <textarea id="review-comment" rows="3" placeholder="Conte sua experiência…"></textarea>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-outline" onclick="closeModal('modal-review')">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Enviar avaliação</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="js/mock-data.js"></script>
+  <script src="js/shared.js"></script>
+  <script>
+    renderHeader('meus-agendamentos.html');
+    if (!requireAuth('meus-agendamentos.html')) { /* guard */ }
+
+    const user = auth_getUser();
+    let cancelTargetId = null;
+
+    function populateFilterSelects() {
+      const services = db_getServices();
+      const selSrv = document.getElementById('f-service');
+      selSrv.innerHTML = '<option value="">Todos</option>' +
+        services.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+
+      const attendants = db_getUsers().filter(u => u.isSystem || u.isMainSystem);
+      const selAtt = document.getElementById('f-attendant');
+      selAtt.innerHTML = '<option value="">Todos</option>' +
+        attendants.map(a => `<option value="${a.id}">${a.name}</option>`).join('');
+    }
+
+    function applyFilters() {
+      const status = document.getElementById('f-status').value;
+      const dateFrom = document.getElementById('f-date-from').value;
+      const dateTo = document.getElementById('f-date-to').value;
+      const serviceId = document.getElementById('f-service').value;
+      const attendantId = document.getElementById('f-attendant').value;
+
+      const hasFilter = status || dateFrom || dateTo || serviceId || attendantId;
+      document.getElementById('btn-clear-filters').style.display = hasFilter ? 'inline-flex' : 'none';
+
+      let apts = db_getAppointments().filter(a => a.user_id === user.id && !a.is_ghost);
+      if (status) apts = apts.filter(a => a.status === status);
+      if (dateFrom) apts = apts.filter(a => a.date >= dateFrom);
+      if (dateTo) apts = apts.filter(a => a.date <= dateTo);
+      if (serviceId) apts = apts.filter(a => a.service_id === serviceId);
+      if (attendantId) apts = apts.filter(a => a.attendant_id === attendantId);
+
+      // Sort newest first
+      apts.sort((a, b) => (a.date + a.time) < (b.date + b.time) ? 1 : -1);
+      renderList(apts);
+    }
+
+    function clearFilters() {
+      document.getElementById('f-status').value = '';
+      document.getElementById('f-date-from').value = '';
+      document.getElementById('f-date-to').value = '';
+      document.getElementById('f-service').value = '';
+      document.getElementById('f-attendant').value = '';
+      document.getElementById('btn-clear-filters').style.display = 'none';
+      applyFilters();
+    }
+
+    function canCancel(apt) {
+      if (apt.status !== 'pending' && apt.status !== 'scheduled') return false;
+      const aptDateTime = new Date(apt.date + 'T' + apt.time + ':00');
+      const now = new Date();
+      const diffMs = aptDateTime - now;
+      return diffMs > 60 * 60 * 1000; // > 1 hour
+    }
+
+    function renderList(apts) {
+      const container = document.getElementById('apt-list');
+      if (!apts.length) {
+        container.innerHTML = `<div class="empty-state">
+          <div class="empty-icon">📅</div>
+          <p>Nenhum agendamento encontrado com os filtros selecionados.</p>
+          <button class="btn btn-outline mt-2" onclick="clearFilters()">Limpar filtros</button>
+        </div>`;
+        return;
+      }
+
+      const reviews = db_getReviews();
+      const services = db_getServices();
+      const rows = apts.map(a => {
+        const service = services.find(s => s.id === a.service_id);
+        const hasReview = reviews.find(r => r.appointment_id === a.id);
+        const cancelable = canCancel(a);
+        const reviewable = a.status === 'concluded' && !hasReview;
+
+        const actions = [];
+        if (cancelable) {
+          actions.push(`<button class="btn btn-outline btn-sm" onclick="openCancel('${a.id}')">Cancelar</button>`);
+        }
+        if (reviewable) {
+          actions.push(`<button class="btn btn-primary btn-sm" onclick="openReview('${a.id}','${a.service_id}')">⭐ Avaliar</button>`);
+        }
+        if (hasReview && a.status === 'concluded') {
+          const r = hasReview;
+          actions.push(`<span class="chip" title="${r.comment || ''}">${renderStars(r.rating)}</span>`);
+        }
+
+        return `<tr>
+          <td>${service ? service.name : '—'}</td>
+          <td>${getAttendantName(a.attendant_id)}</td>
+          <td>${formatDate(a.date)}</td>
+          <td>${a.time}</td>
+          <td>${formatPrice(a.price_at_booking)}</td>
+          <td><span class="status-badge ${statusClass(a.status)}">${statusLabel(a.status)}</span></td>
+          <td><div class="actions-cell">${actions.join('')}</div></td>
+        </tr>`;
+      }).join('');
+
+      container.innerHTML = `<div class="table-wrapper">
+        <table>
+          <thead><tr>
+            <th>Serviço</th><th>Atendente</th><th>Data</th>
+            <th>Horário</th><th>Valor</th><th>Situação</th><th>Ações</th>
+          </tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>`;
+    }
+
+    function openCancel(aptId) {
+      const apts = db_getAppointments();
+      const apt = apts.find(a => a.id === aptId);
+      if (!apt) return;
+      if (!canCancel(apt)) {
+        showToast('Não é possível cancelar este agendamento. O prazo mínimo de 1 hora de antecedência já passou.', 'error', 5000);
+        return;
+      }
+      cancelTargetId = aptId;
+      document.getElementById('cancel-msg').textContent =
+        `Tem certeza que deseja cancelar o agendamento de ${getServiceName(apt.service_id)} em ${formatDate(apt.date)} às ${apt.time}?`;
+      openModal('modal-cancel');
+    }
+
+    document.getElementById('confirm-cancel-btn').addEventListener('click', function() {
+      if (!cancelTargetId) return;
+      const apts = db_getAppointments();
+      const idx = apts.findIndex(a => a.id === cancelTargetId);
+      if (idx >= 0) {
+        apts[idx].status = 'cancelled';
+        apts[idx].cancelled_at = new Date().toISOString();
+        db_saveAppointments(apts);
+      }
+      closeModal('modal-cancel');
+      showToast('Agendamento cancelado.', 'info');
+      cancelTargetId = null;
+      applyFilters();
+    });
+
+    function openReview(aptId, svcId) {
+      const existing = db_getReviews().find(r => r.appointment_id === aptId);
+      if (existing) { showToast('Este agendamento já foi avaliado.', 'warning'); return; }
+      document.getElementById('review-apt-id').value = aptId;
+      document.getElementById('review-service-id').value = svcId;
+      const service = db_getServices().find(s => s.id === svcId);
+      document.getElementById('review-service-name').textContent = service ? service.name : '';
+      document.querySelectorAll('input[name="rating"]').forEach(r => r.checked = false);
+      document.getElementById('review-comment').value = '';
+      document.getElementById('rating-error').textContent = '';
+      openModal('modal-review');
+    }
+
+    document.getElementById('review-form').addEventListener('submit', function(e) {
+      e.preventDefault();
+      const aptId = document.getElementById('review-apt-id').value;
+      const svcId = document.getElementById('review-service-id').value;
+      const ratingEl = document.querySelector('input[name="rating"]:checked');
+      if (!ratingEl) { document.getElementById('rating-error').textContent = 'Selecione uma nota.'; return; }
+      document.getElementById('rating-error').textContent = '';
+
+      const existing = db_getReviews().find(r => r.appointment_id === aptId);
+      if (existing) { showToast('Este agendamento já foi avaliado.', 'warning'); closeModal('modal-review'); return; }
+
+      const reviews = db_getReviews();
+      reviews.push({
+        id: generateId(), service_id: svcId, appointment_id: aptId,
+        user_id: user.id, rating: parseInt(ratingEl.value),
+        comment: document.getElementById('review-comment').value.trim(),
+        created_at: new Date().toISOString()
+      });
+      db_saveReviews(reviews);
+      closeModal('modal-review');
+      showToast('Avaliação enviada com sucesso! ⭐', 'success');
+      applyFilters();
+    });
+
+    populateFilterSelects();
+    applyFilters();
+  </script>
+</body>
+</html>

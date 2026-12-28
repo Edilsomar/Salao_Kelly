@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Entrar — Kelly-Care</title>
+  <link rel="stylesheet" href="css/reset.css">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div class="auth-page">
+    <div class="auth-box">
+      <div class="auth-logo">✂️</div>
+      <h1>Entrar</h1>
+      <form id="login-form" novalidate>
+        <div class="form-group">
+          <label for="email">E-mail</label>
+          <input type="email" id="email" autocomplete="username" placeholder="seu@email.com" required>
+          <span class="form-error" id="email-error" role="alert"></span>
+        </div>
+        <div class="form-group">
+          <label for="password">Senha</label>
+          <div style="position:relative">
+            <input type="password" id="password" autocomplete="current-password" placeholder="••••••" required>
+            <button type="button" onclick="togglePwd('password','eye-btn')" id="eye-btn"
+              style="position:absolute;right:.6rem;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:var(--text-muted)"
+              aria-label="Mostrar senha">👁</button>
+          </div>
+          <span class="form-error" id="password-error" role="alert"></span>
+        </div>
+        <div id="form-error" role="alert" style="display:none" class="form-error mb-2"></div>
+        <button type="submit" class="btn btn-primary btn-block" id="submit-btn">Entrar</button>
+      </form>
+      <div class="auth-link"><a href="cadastro.html">Criar conta</a></div>
+      <div class="auth-link" style="margin-top:.5rem"><a href="esqueci-senha.html">Esqueci minha senha</a></div>
+      <hr style="margin:1.5rem 0;border-color:var(--border)">
+      <div style="font-size:.8rem;color:var(--text-muted);text-align:center;line-height:1.8">
+        <strong>Credenciais de teste:</strong><br>
+        👤 Cliente: <code>cliente@email.com</code> / <code>123456</code><br>
+        💼 Atendente: <code>atendente@email.com</code> / <code>123456</code><br>
+        👑 Proprietária: <code>proprietaria@email.com</code> / <code>123456</code>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/mock-data.js"></script>
+  <script src="js/shared.js"></script>
+  <script>
+    // Redirect if already logged in
+    if (auth_isAuthenticated()) {
+      const u = auth_getUser();
+      window.location.href = (u.isSystem || u.isMainSystem) ? 'gestao.html' : 'index.html';
+    }
+
+    function togglePwd(inputId) {
+      const inp = document.getElementById(inputId);
+      inp.type = inp.type === 'password' ? 'text' : 'password';
+    }
+
+    const form = document.getElementById('login-form');
+    form.addEventListener('submit', function(e) {
+      e.preventDefault();
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+      let valid = true;
+
+      document.getElementById('email-error').textContent = '';
+      document.getElementById('password-error').textContent = '';
+      document.getElementById('form-error').style.display = 'none';
+
+      if (!email) {
+        document.getElementById('email-error').textContent = 'Informe o e-mail.';
+        document.getElementById('email').setAttribute('aria-invalid','true');
+        valid = false;
+      } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        document.getElementById('email-error').textContent = 'Informe um e-mail válido.';
+        valid = false;
+      }
+      if (!password) {
+        document.getElementById('password-error').textContent = 'Informe a senha.';
+        valid = false;
+      }
+      if (!valid) return;
+
+      const btn = document.getElementById('submit-btn');
+      btn.textContent = 'Entrando…';
+      btn.disabled = true;
+
+      setTimeout(() => {
+        const result = auth_login(email, password);
+        if (!result.ok) {
+          const errEl = document.getElementById('form-error');
+          errEl.textContent = result.msg;
+          errEl.style.display = 'block';
+          btn.textContent = 'Entrar';
+          btn.disabled = false;
+          return;
+        }
+        // Handle redirect
+        const params = new URLSearchParams(window.location.search);
+        const redirect = params.get('redirect');
+        // Restore booking draft if present
+        const draft = loadDraft();
+        const user = result.user;
+        if (redirect && redirect.startsWith('/') === false && !redirect.startsWith('http')) {
+          window.location.href = redirect;
+        } else if (user.isSystem || user.isMainSystem) {
+          window.location.href = 'gestao.html';
+        } else {
+          window.location.href = draft ? 'agendamento.html?service_id=' + (draft.service_id || '') : 'index.html';
+        }
+      }, 300);
+    });
+  </script>
+</body>
+</html>

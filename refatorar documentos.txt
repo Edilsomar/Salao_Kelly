@@ -1,0 +1,25 @@
+estou fazendo uma revisão no prototipo e apartir disso vou te dando atualizações aqui :
+ator cliente:
+- agora eu entendi o q vc falou sobre slots é tipo, um atendimento dura 1 hora, mas o problema atual é q ta tipo, 09 as 10, 10 as 11, e o slot dar mais opções né isso ? se for coloque um slot de 10 em 10 min. pois é um valor mais cheio
+-  sobre avaliações permita colocar fotos tbm, até 3. e permite ao clicar na foto visualizar em uma escala maior 
+- alem de informar via email a situação do agendamento , um popup também aparece informando ao entrar no site.
+- permita o cliente editar avaliação .
+-permita ao cliente adicionar uma foto ao perfil, não obrigatório no cadastro porem da pra cadastrar em perfil, ao realizar primeiro login popup pedindo para adicionar uma foto. e botao que direciona para perfil e um ao clicar pagina inicia com um pequeno popup indicando onde clicar ( no caso sera no propio icone de foto ao clicar abre a foto e embaixo botão de adicionar  e botao de excluir, adicionar sobrepoe, excluir remove e fica só o icone)
+- se o cliente excluir a conta com horarios marcados seu horarios desaparecem das agendas dos atendentes, seus dados são definitivamente excluidos e salão não tem mais seus dados.
+
+ator atendente:
+- atendente não pode marcar horário consigo mesmo.
+- em gestão agendamentos cada cliente tem a foto do lado e ao clicar na foto abre a foto na tela. 
+-todos os clientes devem ter telefone registrado.
+- o atendente so deve conseguir fazer um agendamento manual para um cliente marcando em mesmo como atendente.
+- o atendente nn consegue agendar manualmente para si mesmo ( já que ele tem conta )
+- nenhum agendamente deve ter data antarior a atual e nenhum pode ter o valor do serviço = 0 nem negativo.
+-em serviços, o atendente vê todos os serviços mas ele so consegue editar todos os dados se foi ele quem criou aquele serviço, e em serviços que ele está vinculado ele consegue se disvincular, e em serviços que ele não está vinculado, ele consegue se vincular.
+-tanto na opção de criar um novo serviço quanto na de editar deve ter a opção de colocar fotos,remover, até 3 fotos por serviço. mantendo a proteção por perfil, apenas propietário pode editar completamente ou excluir, todos os serviços, ele pode criar serviços também, é obrigatório em todos os serviços o nome, descrição e valor e vinculado a pelo menos uma pessoa, o propietario também aparece como opção para vincular a um serviço, e a pessoa que está criando o serviço a checkbox por padrão já vem marcada, não é obrigatorio que o criador esteja vinculado ele pode criar e vincular outros e tirar a si.
+ - ao tentar excluir um serviço sendo não pode ter clientes com agendamento aprovado naquele serviço, deve-se concluir ou cancelar antes. o atendente deve ter a opção de cancelar um agendamento aprovado. caixa de dialogo para exclução.
+- em expediente cada funcionario atualiza apenas o propio
+-desmarcar e salvar um dia, até mesmo o propio dia, ja nn atualiza na lista de atendentes dos serviços, ele não aparece mais. e se tiver horario já marcado, é cancelado automaticamente e cliente é informado. na hora de tentar desmarcar o checkbox aparece dialogo de confirmação caso tenha horarios marcados confirmados para aquele dia e informando que tem x clientes agendados perguntando se tem certeza. quando o checkbox tiver ativo mostrar situação do lado do dia "disponivel"(badge verde) "indisponível" (badge vermelho). e quando o dia for o dia atual, aparecer do lado do nome do dia "Hoje". tipo hoje é quarta, vai aparecer algo tipo "Quarta-feira (hoje)".
+
+ator propietario:
+-em clientes deve ser possivel adicionar novo cliente, nesse sera necessário um email e senha, dai tem tambem foto, telefone  e todos os dados q outros clientes tem e da para entrar nessa conta atraves dos dados, e apenas esses clientes que foram criados pelo propietario podem ser editados pelo propietario. na verdade me ajude a ver se faz sentido poder criar clientes assim...
+- em meu perfil permita o propietario altera o propio email. alias tem outra coisa importante, na questão de cadastrar email, como posso fazer isso para que alguem não use um email que não é seu ao cadastrar, confirmação de email? como seria isso? atualize todos os rfs e discovery e crie um arquivo pendencias.md na pasta de /requisitos e me fala lá oq ainda ta pendente e inclusive me explique isso e todas as duvidas pendentes. após isso vamos tomar outras decisoes e depois vou te pedir para fazer outro protótipo seguindo as novas RFs e discovery 

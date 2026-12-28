@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Início — Kelly-Care</title>
+  <link rel="stylesheet" href="css/reset.css">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div id="header-placeholder"></div>
+
+  <!-- Hero -->
+  <section class="hero" style="margin-top:64px">
+    <div class="container">
+      <div class="hero-inner">
+        <div class="hero-photo-placeholder">💇‍♀️</div>
+        <div class="hero-info">
+          <h1>Kelly-Care</h1>
+          <p class="hero-tagline">Beleza que transforma, cuidado que inspira</p>
+          <div class="hero-details">
+            <span>📍 Rua das Flores, 123 — Pinheiros, São Paulo - SP</span>
+            <span>📞 (11) 99999-0000</span>
+            <span>✉️ contato@kellysalao.com.br</span>
+            <span style="align-items:flex-start">
+              🕐&nbsp;
+              <div class="hours-list">
+                <span>Segunda a Sexta: 08:00 – 18:00</span>
+                <span>Sábado: 08:00 – 14:00</span>
+                <span>Domingo: Fechado</span>
+              </div>
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Catalog -->
+  <main class="container section" style="margin-top:2.5rem">
+    <h2 class="section-title">Nossos Serviços</h2>
+    <div class="services-grid" id="services-grid">
+      <div class="text-center text-muted" style="grid-column:1/-1;padding:2rem">Carregando serviços…</div>
+    </div>
+  </main>
+
+  <script src="js/mock-data.js"></script>
+  <script src="js/shared.js"></script>
+  <script>
+    renderHeader('index.html');
+    checkPopupAvaliacao();
+
+    function renderServices() {
+      const services = db_getServices();
+      const grid = document.getElementById('services-grid');
+      if (!services.length) {
+        grid.innerHTML = '<div class="empty-state"><div class="empty-icon">✂️</div><p>Nenhum serviço cadastrado.</p></div>';
+        return;
+      }
+      grid.innerHTML = services.map(s => {
+        const available = s.status === 'available';
+        const img = s.photos && s.photos.length
+          ? `<img src="${s.photos[0]}" alt="${s.name}" class="service-card-img" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">`
+          : '';
+        const ph = `<div class="service-card-img-placeholder" ${s.photos && s.photos.length ? 'style="display:none"' : ''}>✂️</div>`;
+        return `
+          <article class="service-card" aria-label="${s.name} — ${available ? 'Disponível' : 'Indisponível'}">
+            <a href="servico.html?id=${s.id}">${img}${ph}</a>
+            <div class="service-card-body">
+              <div class="service-card-name">${s.name}</div>
+              <div class="service-card-desc">${truncate(s.description, 100)}</div>
+              <div class="service-card-meta">
+                <span class="service-card-price">${formatPrice(s.price)}</span>
+                <span>⏱ ${formatDuration(s.duration_minutes)}</span>
+                <span class="badge ${available ? 'badge-available' : 'badge-unavailable'}">
+                  ${available ? '✓ Disponível' : '✗ Indisponível'}
+                </span>
+              </div>
+            </div>
+            <div class="service-card-actions">
+              <a href="servico.html?id=${s.id}" class="service-card-link">Ver detalhes</a>
+              <a href="${available ? 'agendamento.html?service_id=' + s.id : '#'}"
+                 class="btn btn-primary btn-sm ${available ? '' : 'btn-disabled'}"
+                 ${!available ? 'onclick="return false" aria-disabled="true" tabindex="-1"' : ''}
+                 style="${!available ? 'opacity:.5;cursor:not-allowed;pointer-events:none' : ''}">
+                Agendar
+              </a>
+            </div>
+          </article>`;
+      }).join('');
+    }
+
+    renderServices();
+  </script>
+</body>
+</html>

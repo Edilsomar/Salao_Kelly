@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Meu Perfil — Kelly-Care</title>
+  <link rel="stylesheet" href="css/reset.css">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div id="header-placeholder"></div>
+  <main class="page-content container">
+    <div class="profile-layout">
+      <div class="panel-header" style="margin-bottom:1.5rem">
+        <h1>Meu Perfil</h1>
+      </div>
+
+      <!-- Avatar -->
+      <div class="profile-avatar-section">
+        <div class="profile-avatar" id="profile-avatar">
+          <span id="avatar-initials"></span>
+        </div>
+        <div>
+          <p id="profile-name-display" style="font-weight:700;font-size:1.1rem"></p>
+          <p class="text-muted" style="font-size:.85rem">Cliente</p>
+        </div>
+      </div>
+
+      <!-- Dados pessoais -->
+      <form id="profile-form">
+        <div class="form-group">
+          <label for="p-name">Nome</label>
+          <input type="text" id="p-name" required>
+          <span class="form-error" id="p-name-error" role="alert"></span>
+        </div>
+        <div class="form-group">
+          <label for="p-email">E-mail <span class="text-muted" style="font-weight:400;font-size:.8rem">(não editável)</span></label>
+          <input type="email" id="p-email" readonly aria-readonly="true">
+        </div>
+        <div class="form-group">
+          <label for="p-phone">Telefone</label>
+          <input type="tel" id="p-phone">
+          <span class="form-error" id="p-phone-error" role="alert"></span>
+        </div>
+        <button type="submit" class="btn btn-primary" id="profile-save-btn">Salvar alterações</button>
+      </form>
+
+      <hr class="section-divider">
+
+      <!-- Alterar senha -->
+      <h2 style="font-size:1rem;margin-bottom:1rem">Alterar senha</h2>
+      <form id="pwd-form">
+        <div class="form-group">
+          <label for="pwd-current">Senha atual</label>
+          <div style="position:relative">
+            <input type="password" id="pwd-current">
+            <button type="button" onclick="togglePwd('pwd-current')" style="position:absolute;right:.6rem;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:var(--text-muted)" aria-label="Mostrar senha">👁</button>
+          </div>
+          <span class="form-error" id="pwd-current-error" role="alert"></span>
+        </div>
+        <div class="form-group">
+          <label for="pwd-new">Nova senha</label>
+          <div style="position:relative">
+            <input type="password" id="pwd-new">
+            <button type="button" onclick="togglePwd('pwd-new')" style="position:absolute;right:.6rem;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:var(--text-muted)" aria-label="Mostrar senha">👁</button>
+          </div>
+          <span class="form-error" id="pwd-new-error" role="alert"></span>
+        </div>
+        <div class="form-group">
+          <label for="pwd-confirm">Confirmar nova senha</label>
+          <input type="password" id="pwd-confirm">
+          <span class="form-error" id="pwd-confirm-error" role="alert"></span>
+        </div>
+        <button type="submit" class="btn btn-outline">Alterar senha</button>
+      </form>
+
+      <hr class="section-divider">
+
+      <!-- Zona de perigo -->
+      <div class="danger-zone">
+        <h2>Excluir conta</h2>
+        <p class="text-muted" style="font-size:.88rem;margin:.5rem 0 1rem">
+          Ao excluir sua conta, todos os seus dados e agendamentos serão removidos permanentemente. Esta ação não pode ser desfeita.
+        </p>
+        <button class="btn btn-danger btn-sm" onclick="openModal('modal-delete-account')">Excluir minha conta</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- Modal: Confirmar exclusão de conta -->
+  <div class="modal" id="modal-delete-account" role="dialog" aria-modal="true" aria-labelledby="delete-acct-title">
+    <div class="modal-box">
+      <h2 id="delete-acct-title">Tem certeza?</h2>
+      <p>Ao excluir sua conta, todos os seus agendamentos (incluindo os confirmados) serão permanentemente removidos. Esta ação não pode ser desfeita.</p>
+      <div class="form-group" style="margin-top:1rem">
+        <label for="delete-pwd">Confirme sua senha</label>
+        <input type="password" id="delete-pwd" placeholder="••••••">
+        <span class="form-error" id="delete-pwd-error" role="alert"></span>
+      </div>
+      <div class="modal-actions">
+        <button class="btn btn-outline" onclick="closeModal('modal-delete-account');document.getElementById('delete-pwd').value=''">Cancelar</button>
+        <button class="btn btn-danger" id="confirm-delete-account-btn">Excluir minha conta</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/mock-data.js"></script>
+  <script src="js/shared.js"></script>
+  <script>
+    renderHeader('meu-perfil.html');
+    if (!requireAuth('meu-perfil.html')) { /* guard */ }
+
+    const user = auth_getUser();
+    if (user && (user.isSystem || user.isMainSystem)) {
+      window.location.href = 'gestao.html#perfil';
+    }
+
+    function togglePwd(id) {
+      const inp = document.getElementById(id);
+      inp.type = inp.type === 'password' ? 'text' : 'password';
+    }
+
+    function loadProfile() {
+      const u = auth_refreshSession() || auth_getUser();
+      if (!u) return;
+      document.getElementById('avatar-initials').textContent = u.name.charAt(0).toUpperCase();
+      document.getElementById('profile-name-display').textContent = u.name;
+      document.getElementById('p-name').value = u.name;
+      document.getElementById('p-email').value = u.email;
+      document.getElementById('p-phone').value = u.phone || '';
+    }
+
+    document.getElementById('profile-form').addEventListener('submit', function(e) {
+      e.preventDefault();
+      const name = document.getElementById('p-name').value.trim();
+      const phone = document.getElementById('p-phone').value.trim();
+      document.getElementById('p-name-error').textContent = '';
+      document.getElementById('p-phone-error').textContent = '';
+
+      let valid = true;
+      if (!name || name.length < 2) { document.getElementById('p-name-error').textContent = 'Informe o nome.'; valid = false; }
+      if (!valid) return;
+
+      const btn = document.getElementById('profile-save-btn');
+      btn.textContent = 'Salvando…'; btn.disabled = true;
+
+      const users = db_getUsers();
+      const idx = users.findIndex(u => u.id === user.id);
+      if (idx >= 0) {
+        users[idx].name = name;
+        users[idx].phone = phone;
+        db_saveUsers(users);
+        auth_refreshSession();
+      }
+      btn.textContent = 'Salvar alterações'; btn.disabled = false;
+      showToast('Dados atualizados com sucesso!', 'success');
+      loadProfile();
+      // Re-render header to update name
+      renderHeader('meu-perfil.html');
+    });
+
+    document.getElementById('pwd-form').addEventListener('submit', function(e) {
+      e.preventDefault();
+      const current = document.getElementById('pwd-current').value;
+      const newPwd = document.getElementById('pwd-new').value;
+      const confirm = document.getElementById('pwd-confirm').value;
+      document.getElementById('pwd-current-error').textContent = '';
+      document.getElementById('pwd-new-error').textContent = '';
+      document.getElementById('pwd-confirm-error').textContent = '';
+
+      const users = db_getUsers();
+      const userRec = users.find(u => u.id === user.id);
+      if (!userRec || userRec.password !== current) {
+        document.getElementById('pwd-current-error').textContent = 'Senha atual incorreta.'; return;
+      }
+      if (!newPwd || newPwd.length < 6) {
+        document.getElementById('pwd-new-error').textContent = 'Nova senha deve ter mínimo 6 caracteres.'; return;
+      }
+      if (newPwd !== confirm) {
+        document.getElementById('pwd-confirm-error').textContent = 'As senhas não coincidem.'; return;
+      }
+      const idx = users.findIndex(u => u.id === user.id);
+      users[idx].password = newPwd;
+      db_saveUsers(users);
+      document.getElementById('pwd-form').reset();
+      showToast('Senha alterada com sucesso!', 'success');
+    });
+
+    document.getElementById('confirm-delete-account-btn').addEventListener('click', function() {
+      const pwd = document.getElementById('delete-pwd').value;
+      document.getElementById('delete-pwd-error').textContent = '';
+      const users = db_getUsers();
+      const userRec = users.find(u => u.id === user.id);
+      if (!userRec || userRec.password !== pwd) {
+        document.getElementById('delete-pwd-error').textContent = 'Senha incorreta.'; return;
+      }
+      // Delete all appointments for this user
+      const apts = db_getAppointments().filter(a => a.user_id !== user.id);
+      db_saveAppointments(apts);
+      // Delete reviews
+      const reviews = db_getReviews().filter(r => r.user_id !== user.id);
+      db_saveReviews(reviews);
+      // Delete user
+      db_saveUsers(users.filter(u => u.id !== user.id));
+      // Logout
+      localStorage.removeItem('kc_session');
+      showToast('Sua conta foi excluída com sucesso.', 'info', 4000);
+      setTimeout(() => { window.location.href = 'index.html'; }, 1500);
+    });
+
+    loadProfile();
+  </script>
+</body>
+</html>

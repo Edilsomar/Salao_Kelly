@@ -1,0 +1,13 @@
+/* Kelly-Care Reset */
+*, *::before, *::after { box-sizing: border-box; }
+html, body, div, span, h1, h2, h3, h4, h5, h6, p, blockquote, pre,
+a, abbr, em, img, small, strong, sub, sup, b, u, i,
+dl, dt, dd, ol, ul, li, fieldset, form, label, legend,
+table, caption, tbody, tfoot, thead, tr, th, td,
+article, aside, footer, header, main, nav, section { margin: 0; padding: 0; border: 0; }
+article, aside, footer, header, main, nav, section { display: block; }
+html { line-height: 1.15; -webkit-text-size-adjust: 100%; }
+body { min-height: 100vh; }
+img { max-width: 100%; display: block; }
+input, button, textarea, select { font: inherit; }
+button { cursor: pointer; }

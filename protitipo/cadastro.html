@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Criar conta — Kelly-Care</title>
+  <link rel="stylesheet" href="css/reset.css">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div class="auth-page">
+    <div class="auth-box">
+      <div class="auth-logo">✂️</div>
+      <h1>Criar conta</h1>
+      <form id="register-form" novalidate>
+        <div class="form-group">
+          <label for="name">Nome completo</label>
+          <input type="text" id="name" autocomplete="name" placeholder="Seu nome" required>
+          <span class="form-error" id="name-error" role="alert"></span>
+        </div>
+        <div class="form-group">
+          <label for="email">E-mail</label>
+          <input type="email" id="email" autocomplete="email" placeholder="seu@email.com" required>
+          <span class="form-error" id="email-error" role="alert"></span>
+        </div>
+        <div class="form-group">
+          <label for="phone">Telefone</label>
+          <input type="tel" id="phone" autocomplete="tel" placeholder="11999999999" required>
+          <span class="form-hint">Somente números com DDD (mínimo 10 dígitos)</span>
+          <span class="form-error" id="phone-error" role="alert"></span>
+        </div>
+        <div class="form-group">
+          <label for="password">Senha</label>
+          <div style="position:relative">
+            <input type="password" id="password" autocomplete="new-password" placeholder="Mínimo 6 caracteres" required>
+            <button type="button" onclick="togglePwd('password')"
+              style="position:absolute;right:.6rem;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:var(--text-muted)"
+              aria-label="Mostrar senha">👁</button>
+          </div>
+          <span class="form-error" id="password-error" role="alert"></span>
+        </div>
+        <div class="form-group">
+          <label for="confirm-password">Confirmar senha</label>
+          <div style="position:relative">
+            <input type="password" id="confirm-password" autocomplete="new-password" placeholder="Repita a senha" required>
+            <button type="button" onclick="togglePwd('confirm-password')"
+              style="position:absolute;right:.6rem;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:var(--text-muted)"
+              aria-label="Mostrar senha">👁</button>
+          </div>
+          <span class="form-error" id="confirm-error" role="alert"></span>
+        </div>
+        <div id="form-error" role="alert" style="display:none" class="form-error mb-2"></div>
+        <button type="submit" class="btn btn-primary btn-block" id="submit-btn">Criar conta</button>
+      </form>
+      <div class="auth-link"><a href="login.html">Já tenho conta</a></div>
+    </div>
+  </div>
+
+  <script src="js/mock-data.js"></script>
+  <script src="js/shared.js"></script>
+  <script>
+    if (auth_isAuthenticated()) window.location.href = 'index.html';
+
+    function togglePwd(id) {
+      const inp = document.getElementById(id);
+      inp.type = inp.type === 'password' ? 'text' : 'password';
+    }
+
+    document.getElementById('register-form').addEventListener('submit', function(e) {
+      e.preventDefault();
+      const name = document.getElementById('name').value.trim();
+      const email = document.getElementById('email').value.trim();
+      const phone = document.getElementById('phone').value.trim().replace(/\D/g,'');
+      const password = document.getElementById('password').value;
+      const confirm = document.getElementById('confirm-password').value;
+
+      ['name','email','phone','password','confirm'].forEach(f => {
+        document.getElementById(f + '-error').textContent = '';
+      });
+      document.getElementById('form-error').style.display = 'none';
+
+      let valid = true;
+      if (!name || name.length < 2) { document.getElementById('name-error').textContent = 'Informe o nome.'; valid = false; }
+      if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { document.getElementById('email-error').textContent = 'Informe um e-mail válido.'; valid = false; }
+      if (!phone || phone.length < 10 || phone.length > 11) { document.getElementById('phone-error').textContent = 'Informe o telefone com DDD (10-11 dígitos).'; valid = false; }
+      if (!password || password.length < 6) { document.getElementById('password-error').textContent = 'Informe uma senha (mínimo 6 caracteres).'; valid = false; }
+      if (password !== confirm) { document.getElementById('confirm-error').textContent = 'As senhas não coincidem.'; valid = false; }
+      if (!valid) return;
+
+      const btn = document.getElementById('submit-btn');
+      btn.textContent = 'Criando conta…';
+      btn.disabled = true;
+
+      setTimeout(() => {
+        const result = auth_register(name, email, phone, password);
+        if (!result.ok) {
+          const errEl = document.getElementById('form-error');
+          errEl.textContent = result.msg;
+          errEl.style.display = 'block';
+          btn.textContent = 'Criar conta';
+          btn.disabled = false;
+          return;
+        }
+        const draft = loadDraft();
+        window.location.href = draft ? 'agendamento.html?service_id=' + (draft.service_id || '') : 'index.html';
+      }, 350);
+    });
+  </script>
+</body>
+</html>

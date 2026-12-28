@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Serviço — Kelly-Care</title>
+  <link rel="stylesheet" href="css/reset.css">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div id="header-placeholder"></div>
+  <main class="page-content container" id="main-content">
+    <div class="text-center text-muted" style="padding:3rem">Carregando serviço…</div>
+  </main>
+
+  <!-- Modal: Editar Avaliação -->
+  <div class="modal" id="modal-review" role="dialog" aria-modal="true" aria-labelledby="modal-review-title">
+    <div class="modal-box">
+      <button class="modal-close" onclick="closeModal('modal-review')" aria-label="Fechar">✕</button>
+      <h2 id="modal-review-title">Editar avaliação</h2>
+      <form id="review-form">
+        <input type="hidden" id="review-id">
+        <div class="form-group">
+          <label>Nota</label>
+          <div class="star-rating" role="radiogroup" aria-label="Nota de 1 a 5 estrelas">
+            <input type="radio" id="star5" name="rating" value="5" class="star-input">
+            <label for="star5" title="5 estrelas">★</label>
+            <input type="radio" id="star4" name="rating" value="4" class="star-input">
+            <label for="star4" title="4 estrelas">★</label>
+            <input type="radio" id="star3" name="rating" value="3" class="star-input">
+            <label for="star3" title="3 estrelas">★</label>
+            <input type="radio" id="star2" name="rating" value="2" class="star-input">
+            <label for="star2" title="2 estrelas">★</label>
+            <input type="radio" id="star1" name="rating" value="1" class="star-input">
+            <label for="star1" title="1 estrela">★</label>
+          </div>
+          <span class="form-error" id="rating-error" role="alert"></span>
+        </div>
+        <div class="form-group">
+          <label for="review-comment">Comentário (opcional)</label>
+          <textarea id="review-comment" rows="3" placeholder="Conte sua experiência…"></textarea>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-outline" onclick="closeModal('modal-review')">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Salvar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Confirmar exclusão de avaliação -->
+  <div class="modal" id="modal-delete-review" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <h2>Excluir avaliação?</h2>
+      <p>Tem certeza que deseja excluir sua avaliação? Esta ação não pode ser desfeita.</p>
+      <div class="modal-actions">
+        <button class="btn btn-outline" onclick="closeModal('modal-delete-review')">Cancelar</button>
+        <button class="btn btn-danger" id="confirm-delete-review-btn">Excluir</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/mock-data.js"></script>
+  <script src="js/shared.js"></script>
+  <script>
+    renderHeader('servico.html');
+
+    const params = new URLSearchParams(window.location.search);
+    const serviceId = params.get('id');
+    const user = auth_getUser();
+
+    if (!serviceId) { window.location.href = 'index.html'; }
+
+    function render() {
+      const services = db_getServices();
+      const service = services.find(s => s.id === serviceId);
+      if (!service) {
+        document.getElementById('main-content').innerHTML = '<div class="empty-state"><p>Serviço não encontrado.</p><a href="index.html" class="btn btn-outline mt-2">Voltar</a></div>';
+        return;
+      }
+
+      document.title = service.name + ' — Kelly-Care';
+      const available = service.status === 'available';
+
+      // Gallery
+      const galleryHtml = service.photos && service.photos.length
+        ? `<div class="service-gallery">${service.photos.map(p =>
+            `<img src="${p}" alt="Foto de ${service.name}" loading="lazy">`).join('')}</div>`
+        : `<div class="service-gallery"><div style="width:200px;height:160px;background:var(--accent);border-radius:var(--radius-sm);display:flex;align-items:center;justify-content:center;font-size:3rem">✂️</div></div>`;
+
+      // Reviews
+      const reviews = db_getReviews().filter(r => r.service_id === serviceId);
+      const users = db_getUsers();
+      const reviewsHtml = reviews.length
+        ? reviews.map(r => {
+            const author = users.find(u => u.id === r.user_id);
+            const isOwn = user && user.id === r.user_id;
+            return `<div class="review-card" id="review-${r.id}">
+              <div class="review-header">
+                <div>
+                  <span class="review-author">${author ? author.name : 'Anônimo'}</span>
+                  <div class="stars" aria-label="${r.rating} de 5 estrelas">${renderStars(r.rating)}</div>
+                </div>
+                <span class="review-date">${formatDate(r.created_at ? r.created_at.split('T')[0] : '')}</span>
+              </div>
+              ${r.comment ? `<p class="review-comment">${r.comment}</p>` : ''}
+              ${isOwn ? `<div class="review-actions">
+                <button class="btn btn-ghost btn-sm" onclick="openEditReview('${r.id}')" aria-label="Editar avaliação">✏️ Editar</button>
+                <button class="btn btn-ghost btn-sm" style="color:var(--error)" onclick="confirmDeleteReview('${r.id}')" aria-label="Excluir avaliação">🗑 Excluir</button>
+              </div>` : ''}
+            </div>`;
+          }).join('')
+        : '<p class="text-muted">Seja o primeiro a avaliar este serviço.</p>';
+
+      document.getElementById('main-content').innerHTML = `
+        <div style="margin-bottom:1rem"><a href="index.html" class="text-muted" style="font-size:.88rem">← Voltar ao catálogo</a></div>
+        ${galleryHtml}
+        <div class="service-detail-info">
+          <h1>${service.name}</h1>
+          <div class="service-detail-meta">
+            <span class="service-detail-price">${formatPrice(service.price)}</span>
+            <span class="text-muted">⏱ ${formatDuration(service.duration_minutes)}</span>
+            <span class="badge ${available ? 'badge-available' : 'badge-unavailable'}">${available ? '✓ Disponível' : '✗ Indisponível'}</span>
+          </div>
+          <p class="service-detail-desc">${service.description}</p>
+          <a href="${available ? 'agendamento.html?service_id=' + service.id : '#'}"
+             class="btn btn-primary"
+             ${!available ? 'onclick="return false" aria-disabled="true" style="opacity:.5;cursor:not-allowed;pointer-events:none"' : ''}>
+            Agendar este serviço
+          </a>
+        </div>
+        <div class="reviews-section">
+          <h2>Avaliações</h2>
+          <div id="reviews-list">${reviewsHtml}</div>
+        </div>`;
+    }
+
+    function openEditReview(reviewId) {
+      const reviews = db_getReviews();
+      const r = reviews.find(rv => rv.id === reviewId);
+      if (!r) return;
+      document.getElementById('review-id').value = r.id;
+      document.getElementById('review-comment').value = r.comment || '';
+      const radio = document.querySelector(`input[name="rating"][value="${r.rating}"]`);
+      if (radio) radio.checked = true;
+      openModal('modal-review');
+    }
+
+    document.getElementById('review-form').addEventListener('submit', function(e) {
+      e.preventDefault();
+      const rid = document.getElementById('review-id').value;
+      const ratingEl = document.querySelector('input[name="rating"]:checked');
+      if (!ratingEl) { document.getElementById('rating-error').textContent = 'Selecione uma nota.'; return; }
+      document.getElementById('rating-error').textContent = '';
+      const comment = document.getElementById('review-comment').value.trim();
+      const reviews = db_getReviews();
+      const idx = reviews.findIndex(r => r.id === rid);
+      if (idx >= 0) {
+        reviews[idx].rating = parseInt(ratingEl.value);
+        reviews[idx].comment = comment;
+        db_saveReviews(reviews);
+      }
+      closeModal('modal-review');
+      showToast('Avaliação atualizada com sucesso!', 'success');
+      render();
+    });
+
+    let deleteTargetId = null;
+    function confirmDeleteReview(reviewId) {
+      deleteTargetId = reviewId;
+      openModal('modal-delete-review');
+    }
+    document.getElementById('confirm-delete-review-btn').addEventListener('click', function() {
+      if (!deleteTargetId) return;
+      const reviews = db_getReviews().filter(r => r.id !== deleteTargetId);
+      db_saveReviews(reviews);
+      closeModal('modal-delete-review');
+      showToast('Avaliação excluída.', 'info');
+      deleteTargetId = null;
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>

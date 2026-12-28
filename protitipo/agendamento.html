@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Agendar serviço — Kelly-Care</title>
+  <link rel="stylesheet" href="css/reset.css">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div id="header-placeholder"></div>
+  <main class="page-content container">
+    <h1 style="margin-bottom:1.5rem">Agendar serviço</h1>
+
+    <div class="booking-layout">
+      <!-- Left: filters + slots -->
+      <div>
+        <div class="filter-box mb-2">
+          <h2>Filtros</h2>
+          <div class="form-group">
+            <label for="sel-service">Serviço</label>
+            <select id="sel-service"></select>
+          </div>
+          <div class="form-group">
+            <label for="sel-attendant">Atendente</label>
+            <select id="sel-attendant">
+              <option value="">Todos os atendentes</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="sel-date">Data</label>
+            <input type="date" id="sel-date">
+          </div>
+          <button class="btn btn-primary btn-block" id="btn-search" onclick="searchSlots()">Buscar horários</button>
+        </div>
+
+        <div id="slots-area" class="slots-area" style="display:none"></div>
+
+        <div id="no-slots-msg" class="info-box" style="display:none">
+          Não há horários disponíveis para esta data. Tente outra data ou atendente.
+        </div>
+      </div>
+
+      <!-- Right: visit card -->
+      <div>
+        <div class="visit-card" id="visit-card" style="display:none">
+          <h3>✂️ Sua visita</h3>
+          <div class="visit-row"><span class="visit-label">Serviço</span><span class="visit-value" id="vc-service">—</span></div>
+          <div class="visit-row"><span class="visit-label">Atendente</span><span class="visit-value" id="vc-attendant">—</span></div>
+          <div class="visit-row"><span class="visit-label">Data</span><span class="visit-value" id="vc-date">—</span></div>
+          <div class="visit-row"><span class="visit-label">Horário</span><span class="visit-value" id="vc-time">—</span></div>
+          <div class="visit-row"><span class="visit-label">Valor</span><span class="visit-value visit-price" id="vc-price">—</span></div>
+          <div style="margin-top:1.25rem">
+            <div class="info-box" style="font-size:.82rem">
+              Você receberá um e-mail de confirmação assim que seu agendamento for aprovado. Fique de olho na sua caixa de entrada (e na pasta de spam).
+            </div>
+            <button class="btn btn-primary btn-block" id="btn-agendar" onclick="submitBooking()">Agendar</button>
+          </div>
+        </div>
+        <div id="visit-placeholder" class="card" style="padding:1.5rem;text-align:center;color:var(--text-muted);font-size:.9rem">
+          <div style="font-size:2rem;margin-bottom:.5rem">📅</div>
+          Selecione um horário para ver o resumo da visita.
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Modal: Login required -->
+  <div class="modal" id="modal-login-required" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <h2>Login necessário</h2>
+      <p>Para confirmar seu agendamento, você precisa estar logado.</p>
+      <div class="modal-actions">
+        <button class="btn btn-outline" onclick="closeModal('modal-login-required')">Cancelar</button>
+        <a href="#" class="btn btn-primary" id="btn-go-login">Entrar</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/mock-data.js"></script>
+  <script src="js/shared.js"></script>
+  <script>
+    renderHeader('agendamento.html');
+
+    const params = new URLSearchParams(window.location.search);
+    const serviceId = params.get('service_id');
+    if (!serviceId) { window.location.href = 'index.html'; }
+
+    // State
+    let selectedSlot = null; // { attendant_id, attendant_name, start, end }
+
+    // Set min date = today
+    const today = new Date().toISOString().split('T')[0];
+    document.getElementById('sel-date').min = today;
+
+    // Populate services select (available only)
+    function populateServices() {
+      const services = db_getServices().filter(s => s.status === 'available');
+      const sel = document.getElementById('sel-service');
+      sel.innerHTML = services.map(s =>
+        `<option value="${s.id}" ${s.id === serviceId ? 'selected' : ''}>${s.name} — ${formatPrice(s.price)}</option>`
+      ).join('');
+      populateAttendants();
+    }
+
+    function populateAttendants() {
+      const sid = document.getElementById('sel-service').value;
+      const attendants = MOCK_SERVICE_ATTENDANTS
+        .filter(sa => sa.service_id === sid)
+        .map(sa => db_getUsers().find(u => u.id === sa.attendant_id))
+        .filter(Boolean);
+      const sel = document.getElementById('sel-attendant');
+      sel.innerHTML = `<option value="">Todos os atendentes</option>` +
+        attendants.map(a => `<option value="${a.id}">${a.name}</option>`).join('');
+      clearSlots();
+    }
+
+    function clearSlots() {
+      selectedSlot = null;
+      document.getElementById('slots-area').style.display = 'none';
+      document.getElementById('slots-area').innerHTML = '';
+      document.getElementById('no-slots-msg').style.display = 'none';
+      document.getElementById('visit-card').style.display = 'none';
+      document.getElementById('visit-placeholder').style.display = 'block';
+    }
+
+    document.getElementById('sel-service').addEventListener('change', populateAttendants);
+    document.getElementById('sel-attendant').addEventListener('change', clearSlots);
+    document.getElementById('sel-date').addEventListener('change', clearSlots);
+
+    // Restore draft if present
+    const draft = loadDraft();
+    if (draft) {
+      if (draft.service_id) {
+        const selSrv = document.getElementById('sel-service');
+        const opt = Array.from(selSrv.options).find(o => o.value === draft.service_id);
+        if (opt) { selSrv.value = draft.service_id; populateAttendants(); }
+      }
+      if (draft.attendant_id) {
+        setTimeout(() => {
+          const sel = document.getElementById('sel-attendant');
+          const opt = Array.from(sel.options).find(o => o.value === draft.attendant_id);
+          if (opt) sel.value = draft.attendant_id;
+        }, 50);
+      }
+      if (draft.date) document.getElementById('sel-date').value = draft.date;
+    }
+
+    function searchSlots() {
+      const sid = document.getElementById('sel-service').value;
+      const aid = document.getElementById('sel-attendant').value || null;
+      const date = document.getElementById('sel-date').value;
+
+      if (!sid || !date) {
+        showToast('Selecione o serviço e a data antes de buscar.', 'warning');
+        return;
+      }
+      clearSlots();
+
+      const results = getAvailableSlots(sid, aid, date);
+      const area = document.getElementById('slots-area');
+
+      if (!results.length) {
+        document.getElementById('no-slots-msg').style.display = 'block';
+        return;
+      }
+
+      area.style.display = 'block';
+      area.innerHTML = results.map(r => {
+        const initials = r.attendant_name.split(' ').map(w => w[0]).join('').substring(0,2);
+        const avatarHtml = r.attendant_photo
+          ? `<img src="${r.attendant_photo}" alt="${r.attendant_name}">`
+          : `<span>${initials}</span>`;
+        const slotsHtml = r.slots.map(s =>
+          `<button class="slot-btn" ${!s.available ? 'disabled aria-disabled="true"' : ''}
+            aria-label="${s.start} – ${s.end}${!s.available ? ' — indisponível' : ''}"
+            onclick="${s.available ? `selectSlot('${r.attendant_id}','${r.attendant_name}','${s.start}','${s.end}',this)` : 'void 0'}">
+            ${s.start} – ${s.end}
+          </button>`
+        ).join('');
+        return `<div class="attendant-container">
+          <div class="attendant-header">
+            <div class="attendant-avatar">${avatarHtml}</div>
+            <strong>${r.attendant_name}</strong>
+          </div>
+          <div class="slots-grid">${slotsHtml}</div>
+        </div>`;
+      }).join('');
+    }
+
+    function selectSlot(attendantId, attendantName, start, end, btn) {
+      // Deselect all
+      document.querySelectorAll('.slot-btn.selected').forEach(b => b.classList.remove('selected'));
+      btn.classList.add('selected');
+      selectedSlot = { attendant_id: attendantId, attendant_name: attendantName, start, end };
+
+      const sid = document.getElementById('sel-service').value;
+      const date = document.getElementById('sel-date').value;
+      const services = db_getServices();
+      const service = services.find(s => s.id === sid);
+
+      document.getElementById('vc-service').textContent = service ? service.name : '—';
+      document.getElementById('vc-attendant').textContent = attendantId ? attendantName : 'A definir';
+      document.getElementById('vc-date').textContent = formatDate(date);
+      document.getElementById('vc-time').textContent = start + ' – ' + end;
+      document.getElementById('vc-price').textContent = service ? formatPrice(service.price) : '—';
+      document.getElementById('visit-card').style.display = 'block';
+      document.getElementById('visit-placeholder').style.display = 'none';
+    }
+
+    function submitBooking() {
+      if (!selectedSlot) { showToast('Selecione um horário primeiro.', 'warning'); return; }
+      const user = auth_getUser();
+      if (!user) {
+        const sid = document.getElementById('sel-service').value;
+        const aid = document.getElementById('sel-attendant').value;
+        const date = document.getElementById('sel-date').value;
+        saveDraft({ service_id: sid, attendant_id: aid, date });
+        document.getElementById('btn-go-login').href = 'login.html?redirect=' + encodeURIComponent('agendamento.html?service_id=' + sid);
+        openModal('modal-login-required');
+        return;
+      }
+      if (user.blocked) {
+        showToast('Você não pode agendar um horário pois está bloqueado por não comparecer a um agendamento anterior, para ser desbloqueado entrar em contato com o proprietário.', 'error', 6000);
+        return;
+      }
+
+      const sid = document.getElementById('sel-service').value;
+      const date = document.getElementById('sel-date').value;
+      const services = db_getServices();
+      const service = services.find(s => s.id === sid);
+
+      // Check slot still available (atomic simulation)
+      const apts = db_getAppointments();
+      const conflict = apts.some(a =>
+        a.attendant_id === selectedSlot.attendant_id &&
+        a.date === date &&
+        (a.status === 'pending' || a.status === 'scheduled' || a.is_ghost) &&
+        parseTime(a.time) < parseTime(selectedSlot.end) &&
+        (parseTime(a.time) + (services.find(s2 => s2.id === a.service_id) || {duration_minutes:60}).duration_minutes) > parseTime(selectedSlot.start)
+      );
+
+      if (conflict) {
+        showToast('Ops, esse horário já foi preenchido. Escolha outro horário, por favor!', 'error');
+        searchSlots();
+        return;
+      }
+
+      const newApt = {
+        id: generateId(), user_id: user.id,
+        service_id: sid, attendant_id: selectedSlot.attendant_id || null,
+        date, time: selectedSlot.start, status: 'pending',
+        is_ghost: false, ghost_client_name: null,
+        price_at_booking: service ? service.price : 0,
+        cancelled_at: null, created_at: new Date().toISOString()
+      };
+      apts.push(newApt);
+      db_saveAppointments(apts);
+      clearDraft();
+
+      showToast('Sua solicitação de agendamento foi enviada! Aguarde a confirmação.', 'success', 5000);
+      clearSlots();
+      document.getElementById('visit-placeholder').style.display = 'block';
+    }
+
+    populateServices();
+
+    // If draft and date present, auto-search
+    if (draft && draft.date) {
+      setTimeout(searchSlots, 100);
+    }
+  </script>
+</body>
+</html>

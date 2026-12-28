@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gestão — Kelly-Care</title>
+  <link rel="stylesheet" href="css/reset.css">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div id="header-placeholder"></div>
+
+  <div class="gestao-layout" style="margin-top:64px">
+    <!-- Sidebar -->
+    <aside class="gestao-sidebar" id="gestao-sidebar">
+      <h4>Gestão</h4>
+      <a class="nav-link active" href="#agendamentos" onclick="showPanel('agendamentos',this)">📅 Agendamentos</a>
+      <a class="nav-link" href="#servicos" onclick="showPanel('servicos',this)">✂️ Serviços</a>
+      <a class="nav-link" href="#expediente" onclick="showPanel('expediente',this)">🕐 Expediente</a>
+      <span id="sidebar-owner-links" style="display:none">
+        <h4>Admin</h4>
+        <a class="nav-link" href="#clientes" onclick="showPanel('clientes',this)">👥 Clientes</a>
+        <a class="nav-link" href="#funcionarios" onclick="showPanel('funcionarios',this)">💼 Funcionários</a>
+      </span>
+      <h4>Conta</h4>
+      <a class="nav-link" href="#perfil" onclick="showPanel('perfil',this)">👤 Meu Perfil</a>
+    </aside>
+
+    <!-- Main content -->
+    <main class="gestao-main">
+
+      <!-- ===== AGENDAMENTOS ===== -->
+      <div class="gestao-panel active" id="panel-agendamentos">
+        <div class="panel-header">
+          <h1>Agendamentos</h1>
+          <button class="btn btn-primary btn-sm" onclick="openGhostModal()">+ Agendamento manual</button>
+        </div>
+        <div id="filter-owner-row" style="display:none;gap:.75rem;flex-wrap:wrap;margin-bottom:1rem" class="flex">
+          <select id="filter-att" class="form-group" style="margin:0;min-width:180px" onchange="renderAppointments()">
+            <option value="">Todos os atendentes</option>
+          </select>
+          <select id="filter-status-apts" style="min-width:160px;padding:.5rem .75rem;border:1.5px solid var(--border);border-radius:var(--radius-sm);font-family:var(--font)" onchange="renderAppointments()">
+            <option value="">Todos os status</option>
+            <option value="pending">Pendente</option>
+            <option value="scheduled">Agendado</option>
+            <option value="concluded">Concluído</option>
+            <option value="cancelled">Cancelado</option>
+          </select>
+        </div>
+        <div class="table-wrapper" id="apts-table"></div>
+      </div>
+
+      <!-- ===== SERVIÇOS ===== -->
+      <div class="gestao-panel" id="panel-servicos">
+        <div class="panel-header">
+          <h1>Serviços</h1>
+          <button class="btn btn-primary btn-sm" onclick="openServiceModal(null)">+ Novo serviço</button>
+        </div>
+        <div id="services-list"></div>
+      </div>
+
+      <!-- ===== EXPEDIENTE ===== -->
+      <div class="gestao-panel" id="panel-expediente">
+        <div class="panel-header">
+          <h1>Meu Expediente</h1>
+          <div id="expediente-attendant-sel" style="display:none">
+            <select id="exp-sel-att" onchange="renderExpediente()" style="padding:.5rem .75rem;border:1.5px solid var(--border);border-radius:var(--radius-sm);font-family:var(--font)"></select>
+          </div>
+        </div>
+        <div id="expediente-content"></div>
+      </div>
+
+      <!-- ===== CLIENTES (isMainSystem) ===== -->
+      <div class="gestao-panel" id="panel-clientes">
+        <div class="panel-header"><h1>Clientes</h1></div>
+        <div class="table-wrapper" id="clientes-table"></div>
+      </div>
+
+      <!-- ===== FUNCIONÁRIOS (isMainSystem) ===== -->
+      <div class="gestao-panel" id="panel-funcionarios">
+        <div class="panel-header">
+          <h1>Funcionários</h1>
+          <button class="btn btn-primary btn-sm" onclick="openFuncModal(null)">+ Novo funcionário</button>
+        </div>
+        <div class="table-wrapper" id="funcionarios-table"></div>
+      </div>
+
+      <!-- ===== PERFIL ===== -->
+      <div class="gestao-panel" id="panel-perfil">
+        <div class="panel-header"><h1>Meu Perfil</h1></div>
+        <div class="profile-layout">
+          <div class="profile-avatar-section">
+            <div class="profile-avatar" id="perfil-avatar"><span id="perfil-avatar-initials"></span></div>
+            <div>
+              <p id="perfil-name-display" style="font-weight:700;font-size:1.1rem"></p>
+              <p id="perfil-role-display" class="text-muted" style="font-size:.85rem"></p>
+            </div>
+          </div>
+          <form id="perfil-form">
+            <div class="form-group">
+              <label for="perfil-name">Nome</label>
+              <input type="text" id="perfil-name" required>
+            </div>
+            <div class="form-group">
+              <label for="perfil-email">E-mail (não editável)</label>
+              <input type="email" id="perfil-email" readonly aria-readonly="true">
+            </div>
+            <div class="form-group">
+              <label for="perfil-phone">Telefone</label>
+              <input type="tel" id="perfil-phone">
+            </div>
+            <button type="submit" class="btn btn-primary" id="perfil-save-btn">Salvar alterações</button>
+          </form>
+          <hr class="section-divider">
+          <h2 style="font-size:1rem;margin-bottom:1rem">Alterar senha</h2>
+          <form id="pwd-form">
+            <div class="form-group">
+              <label for="pwd-current">Senha atual</label>
+              <input type="password" id="pwd-current">
+              <span class="form-error" id="pwd-current-error" role="alert"></span>
+            </div>
+            <div class="form-group">
+              <label for="pwd-new">Nova senha</label>
+              <input type="password" id="pwd-new">
+              <span class="form-error" id="pwd-new-error" role="alert"></span>
+            </div>
+            <div class="form-group">
+              <label for="pwd-confirm">Confirmar nova senha</label>
+              <input type="password" id="pwd-confirm">
+            </div>
+            <button type="submit" class="btn btn-outline">Alterar senha</button>
+          </form>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- Modal: Serviço -->
+  <div class="modal" id="modal-service" role="dialog" aria-modal="true">
+    <div class="modal-box" style="max-width:560px">
+      <button class="modal-close" onclick="closeModal('modal-service')">✕</button>
+      <h2 id="service-modal-title">Novo serviço</h2>
+      <form id="service-form">
+        <input type="hidden" id="svc-id">
+        <div class="form-group"><label for="svc-name">Nome</label><input type="text" id="svc-name" required></div>
+        <div class="form-group"><label for="svc-desc">Descrição</label><textarea id="svc-desc" rows="3"></textarea></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem">
+          <div class="form-group"><label for="svc-price">Valor (R$)</label><input type="number" id="svc-price" min="0" step="0.01" required></div>
+          <div class="form-group"><label for="svc-duration">Duração (min)</label><input type="number" id="svc-duration" min="15" step="15" required></div>
+        </div>
+        <div class="form-group">
+          <label for="svc-status">Status</label>
+          <select id="svc-status"><option value="available">Disponível</option><option value="unavailable">Indisponível</option></select>
+        </div>
+        <div class="form-group">
+          <label>Atendentes habilitados</label>
+          <div id="svc-attendants-checks" style="display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.25rem"></div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-outline" onclick="closeModal('modal-service')">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Salvar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Agendamento manual -->
+  <div class="modal" id="modal-ghost" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <button class="modal-close" onclick="closeModal('modal-ghost')">✕</button>
+      <h2>Novo agendamento manual</h2>
+      <form id="ghost-form">
+        <div class="form-group"><label for="ghost-name">Nome da pessoa</label><input type="text" id="ghost-name" required></div>
+        <div class="form-group"><label for="ghost-service">Serviço</label><select id="ghost-service" required></select></div>
+        <div class="form-group"><label for="ghost-attendant">Atendente</label><select id="ghost-attendant" required></select></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem">
+          <div class="form-group"><label for="ghost-date">Data</label><input type="date" id="ghost-date" required></div>
+          <div class="form-group"><label for="ghost-time">Horário</label><input type="time" id="ghost-time" required></div>
+        </div>
+        <div class="form-group"><label for="ghost-price">Valor (R$)</label><input type="number" id="ghost-price" min="0" step="0.01"></div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-outline" onclick="closeModal('modal-ghost')">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Criar agendamento</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Funcionário -->
+  <div class="modal" id="modal-func" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <button class="modal-close" onclick="closeModal('modal-func')">✕</button>
+      <h2 id="func-modal-title">Novo funcionário</h2>
+      <form id="func-form">
+        <input type="hidden" id="func-id">
+        <div class="form-group"><label for="func-name">Nome</label><input type="text" id="func-name" required></div>
+        <div class="form-group"><label for="func-email">E-mail</label><input type="email" id="func-email" required></div>
+        <div class="form-group"><label for="func-phone">Telefone</label><input type="tel" id="func-phone"></div>
+        <div class="form-group" id="func-pwd-group"><label for="func-pwd">Senha</label><input type="password" id="func-pwd"></div>
+        <div class="form-group"><label>Cargo</label><input type="text" value="Atendente" readonly></div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-outline" onclick="closeModal('modal-func')">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Salvar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Confirm delete -->
+  <div class="modal" id="modal-confirm-delete" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <h2 id="delete-modal-title">Confirmar exclusão</h2>
+      <p id="delete-modal-msg"></p>
+      <div class="modal-actions">
+        <button class="btn btn-outline" onclick="closeModal('modal-confirm-delete')">Cancelar</button>
+        <button class="btn btn-danger" id="confirm-delete-btn">Excluir</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/mock-data.js"></script>
+  <script src="js/shared.js"></script>
+  <script>
+    renderHeader('gestao.html');
+    if (!requireSystem()) { /* guard */ }
+    const user = auth_getUser();
+    if (!user) { window.location.href = 'login.html'; }
+
+    // Show owner-only links
+    if (user && user.isMainSystem) {
+      document.getElementById('sidebar-owner-links').style.display = 'block';
+      document.getElementById('filter-owner-row').style.display = 'flex';
+    }
+
+    // Panel navigation
+    function showPanel(id, linkEl) {
+      document.querySelectorAll('.gestao-panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.gestao-sidebar .nav-link').forEach(l => l.classList.remove('active'));
+      document.getElementById('panel-' + id).classList.add('active');
+      if (linkEl) linkEl.classList.add('active');
+      // Render panel content
+      if (id === 'agendamentos') renderAppointments();
+      if (id === 'servicos') renderServices();
+      if (id === 'expediente') renderExpediente();
+      if (id === 'clientes') renderClientes();
+      if (id === 'funcionarios') renderFuncionarios();
+      if (id === 'perfil') renderPerfil();
+    }
+
+    // Handle hash
+    function handleHash() {
+      const hash = window.location.hash.replace('#','') || 'agendamentos';
+      const link = document.querySelector(`.gestao-sidebar .nav-link[href="#${hash}"]`);
+      showPanel(hash, link);
+    }
+    window.addEventListener('hashchange', handleHash);
+
+    // ===== AGENDAMENTOS =====
+    function renderAppointments() {
+      const apts = db_getAppointments();
+      const services = db_getServices();
+      const users = db_getUsers();
+      const filterAtt = document.getElementById('filter-att') ? document.getElementById('filter-att').value : '';
+      const filterStatus = document.getElementById('filter-status-apts') ? document.getElementById('filter-status-apts').value : '';
+
+      // Populate attendant filter for owner
+      if (user.isMainSystem) {
+        const sel = document.getElementById('filter-att');
+        const atts = users.filter(u => u.isSystem || u.isMainSystem);
+        if (sel.options.length <= 1) {
+          atts.forEach(a => { const o = new Option(a.name, a.id); sel.appendChild(o); });
+        }
+      }
+
+      let list = apts.filter(a => {
+        if (user.isMainSystem) {
+          if (filterAtt && a.attendant_id !== filterAtt) return false;
+          if (filterStatus && a.status !== filterStatus) return false;
+          return true;
+        } else {
+          // Atendente: seus próprios + pendentes para "todos" dos seus serviços
+          const myServices = MOCK_SERVICE_ATTENDANTS.filter(sa => sa.attendant_id === user.id).map(sa => sa.service_id);
+          if (a.attendant_id === user.id) return true;
+          if (a.attendant_id === null && a.status === 'pending' && myServices.includes(a.service_id)) return true;
+          return false;
+        }
+      });
+
+      list.sort((a, b) => a.date < b.date ? 1 : -1);
+
+      if (!list.length) {
+        document.getElementById('apts-table').innerHTML = '<div class="empty-state"><div class="empty-icon">📅</div><p>Nenhum agendamento encontrado.</p></div>';
+        return;
+      }
+
+      const rows = list.map(a => {
+        const svc = services.find(s => s.id === a.service_id);
+        const clientUser = a.user_id ? users.find(u => u.id === a.user_id) : null;
+        const clientName = a.is_ghost ? a.ghost_client_name : (clientUser ? clientUser.name : '—');
+        const phone = clientUser ? clientUser.phone : '—';
+        const attendant = a.attendant_id ? users.find(u => u.id === a.attendant_id) : null;
+
+        let actions = '';
+        if (a.status === 'pending') {
+          actions += `<button class="btn btn-primary btn-sm" onclick="aptAction('approve','${a.id}')">✓ Aprovar</button>`;
+          actions += `<button class="btn btn-ghost btn-sm" onclick="aptAction('reject','${a.id}')">✗ Recusar</button>`;
+        }
+        if (a.status === 'scheduled') {
+          actions += `<button class="btn btn-outline btn-sm" onclick="aptAction('conclude','${a.id}')">✔ Concluir</button>`;
+          if (user.isMainSystem) actions += `<button class="btn btn-ghost btn-sm" style="color:var(--error)" onclick="aptAction('cancel','${a.id}')">Cancelar</button>`;
+        }
+
+        return `<tr>
+          <td>${clientName}</td>
+          <td>${phone}</td>
+          <td>${svc ? svc.name : '—'}</td>
+          <td>${formatDate(a.date)}</td>
+          <td>${a.time}</td>
+          <td>${formatPrice(a.price_at_booking)}</td>
+          <td>${attendant ? attendant.name : '<em>A definir</em>'}</td>
+          <td><span class="status-badge ${statusClass(a.status)}">${statusLabel(a.status)}</span></td>
+          <td><div class="actions-cell">${actions}</div></td>
+        </tr>`;
+      }).join('');
+
+      document.getElementById('apts-table').innerHTML = `<table>
+        <thead><tr><th>Cliente</th><th>Tel.</th><th>Serviço</th><th>Data</th><th>Horário</th><th>Valor</th><th>Atendente</th><th>Status</th><th>Ações</th></tr></thead>
+        <tbody>${rows}</tbody></table>`;
+    }
+
+    function aptAction(action, aptId) {
+      const apts = db_getAppointments();
+      const idx = apts.findIndex(a => a.id === aptId);
+      if (idx < 0) return;
+      if (action === 'approve') {
+        apts[idx].status = 'scheduled';
+        apts[idx].attendant_id = user.id;
+        showToast('Agendamento aprovado!', 'success');
+      } else if (action === 'reject') {
+        apts[idx].status = 'cancelled';
+        showToast('Agendamento recusado.', 'info');
+      } else if (action === 'conclude') {
+        apts[idx].status = 'concluded';
+        showToast('Agendamento marcado como concluído.', 'success');
+      } else if (action === 'cancel') {
+        apts[idx].status = 'cancelled';
+        apts[idx].cancelled_at = new Date().toISOString();
+        showToast('Agendamento cancelado.', 'info');
+      }
+      db_saveAppointments(apts);
+      renderAppointments();
+    }
+
+    // ===== GHOST APPOINTMENT =====
+    function openGhostModal() {
+      const services = db_getServices();
+      const attendants = db_getUsers().filter(u => u.isSystem || u.isMainSystem);
+      document.getElementById('ghost-service').innerHTML = services.map(s => `<option value="${s.id}">${s.name}</option>`).join('');
+      document.getElementById('ghost-attendant').innerHTML = attendants.map(a => `<option value="${a.id}" ${a.id === user.id ? 'selected' : ''}>${a.name}</option>`).join('');
+      document.getElementById('ghost-form').reset();
+      openModal('modal-ghost');
+    }
+    document.getElementById('ghost-form').addEventListener('submit', function(e) {
+      e.preventDefault();
+      const svc = db_getServices().find(s => s.id === document.getElementById('ghost-service').value);
+      const newApt = {
+        id: generateId(), user_id: null,
+        service_id: document.getElementById('ghost-service').value,
+        attendant_id: document.getElementById('ghost-attendant').value,
+        date: document.getElementById('ghost-date').value,
+        time: document.getElementById('ghost-time').value,
+        status: 'scheduled', is_ghost: true,
+        ghost_client_name: document.getElementById('ghost-name').value,
+        price_at_booking: parseFloat(document.getElementById('ghost-price').value) || (svc ? svc.price : 0),
+        cancelled_at: null, created_at: new Date().toISOString()
+      };
+      const apts = db_getAppointments();
+      apts.push(newApt);
+      db_saveAppointments(apts);
+      closeModal('modal-ghost');
+      showToast('Agendamento manual criado!', 'success');
+      renderAppointments();
+    });
+
+    // ===== SERVIÇOS =====
+    function renderServices() {
+      const services = db_getServices();
+      const container = document.getElementById('services-list');
+      if (!services.length) { container.innerHTML = '<div class="empty-state"><p>Nenhum serviço cadastrado.</p></div>'; return; }
+      container.innerHTML = `<div class="services-grid">${services.map(s => {
+        const available = s.status === 'available';
+        return `<div class="service-card">
+          <div class="service-card-img-placeholder">✂️</div>
+          <div class="service-card-body">
+            <div class="service-card-name">${s.name}</div>
+            <div class="service-card-meta">
+              <span class="service-card-price">${formatPrice(s.price)}</span>
+              <span>⏱ ${formatDuration(s.duration_minutes)}</span>
+              <span class="badge ${available ? 'badge-available' : 'badge-unavailable'}">${available ? 'Disponível' : 'Indisponível'}</span>
+            </div>
+          </div>
+          <div class="service-card-actions">
+            <button class="btn btn-outline btn-sm" onclick="openServiceModal('${s.id}')">✏️ Editar</button>
+            <button class="btn btn-ghost btn-sm" style="color:var(--error)" onclick="confirmDeleteService('${s.id}')">🗑</button>
+          </div>
+        </div>`;
+      }).join('')}</div>`;
+    }
+
+    function openServiceModal(svcId) {
+      const attendants = db_getUsers().filter(u => u.isSystem || u.isMainSystem);
+      const checks = document.getElementById('svc-attendants-checks');
+      checks.innerHTML = attendants.map(a =>
+        `<label style="display:flex;align-items:center;gap:.35rem;padding:.3rem .6rem;background:var(--bg);border-radius:var(--radius-sm);cursor:pointer">
+          <input type="checkbox" name="svc-att" value="${a.id}"> ${a.name}
+        </label>`
+      ).join('');
+
+      if (svcId) {
+        const svc = db_getServices().find(s => s.id === svcId);
+        if (!svc) return;
+        document.getElementById('service-modal-title').textContent = 'Editar serviço';
+        document.getElementById('svc-id').value = svc.id;
+        document.getElementById('svc-name').value = svc.name;
+        document.getElementById('svc-desc').value = svc.description;
+        document.getElementById('svc-price').value = svc.price;
+        document.getElementById('svc-duration').value = svc.duration_minutes;
+        document.getElementById('svc-status').value = svc.status;
+        const enabled = MOCK_SERVICE_ATTENDANTS.filter(sa => sa.service_id === svcId).map(sa => sa.attendant_id);
+        checks.querySelectorAll('input[type="checkbox"]').forEach(cb => { if (enabled.includes(cb.value)) cb.checked = true; });
+      } else {
+        document.getElementById('service-modal-title').textContent = 'Novo serviço';
+        document.getElementById('service-form').reset();
+        document.getElementById('svc-id').value = '';
+      }
+      openModal('modal-service');
+    }
+
+    document.getElementById('service-form').addEventListener('submit', function(e) {
+      e.preventDefault();
+      const id = document.getElementById('svc-id').value;
+      const services = db_getServices();
+      const data = {
+        name: document.getElementById('svc-name').value,
+        description: document.getElementById('svc-desc').value,
+        price: parseFloat(document.getElementById('svc-price').value),
+        duration_minutes: parseInt(document.getElementById('svc-duration').value),
+        status: document.getElementById('svc-status').value,
+        photos: []
+      };
+      if (id) {
+        const idx = services.findIndex(s => s.id === id);
+        if (idx >= 0) services[idx] = { ...services[idx], ...data };
+      } else {
+        services.push({ id: generateId(), ...data });
+      }
+      db_saveServices(services);
+      closeModal('modal-service');
+      showToast(id ? 'Serviço atualizado!' : 'Serviço criado!', 'success');
+      renderServices();
+    });
+
+    function confirmDeleteService(svcId) {
+      const svc = db_getServices().find(s => s.id === svcId);
+      const hasScheduled = db_getAppointments().some(a => a.service_id === svcId && a.status === 'scheduled');
+      if (hasScheduled) { showToast('Não é possível excluir: existem agendamentos confirmados para este serviço. Inative-o primeiro.', 'error', 5000); return; }
+      document.getElementById('delete-modal-title').textContent = 'Excluir serviço';
+      document.getElementById('delete-modal-msg').textContent = `Tem certeza que deseja excluir o serviço "${svc ? svc.name : ''}"? Esta ação não pode ser desfeita.`;
+      document.getElementById('confirm-delete-btn').onclick = function() {
+        db_saveServices(db_getServices().filter(s => s.id !== svcId));
+        closeModal('modal-confirm-delete'); showToast('Serviço excluído.', 'info'); renderServices();
+      };
+      openModal('modal-confirm-delete');
+    }
+
+    // ===== EXPEDIENTE =====
+    function renderExpediente() {
+      const isOwner = user.isMainSystem;
+      const expSelDiv = document.getElementById('expediente-attendant-sel');
+      let targetId = user.id;
+
+      if (isOwner) {
+        expSelDiv.style.display = 'block';
+        const sel = document.getElementById('exp-sel-att');
+        if (sel.options.length === 0) {
+          const atts = db_getUsers().filter(u => u.isSystem || u.isMainSystem);
+          atts.forEach(a => sel.appendChild(new Option(a.name, a.id)));
+        }
+        targetId = sel.value || user.id;
+      }
+
+      const days = ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
+      const schedules = db_getSchedules();
+
+      document.getElementById('expediente-content').innerHTML = `
+        <div class="card"><div class="card-body">
+          ${days.map((day, i) => {
+            const sch = schedules.find(s => s.attendant_id === targetId && s.day_of_week === i) || { is_available: false, start_time:'08:00', end_time:'18:00', break_start:'', break_end:'' };
+            return `<div style="display:grid;grid-template-columns:120px 1fr;gap:1rem;align-items:center;padding:.75rem 0;border-bottom:1px solid var(--border)">
+              <label style="font-weight:600;display:flex;align-items:center;gap:.5rem">
+                <input type="checkbox" id="exp-av-${i}" ${sch.is_available ? 'checked' : ''} onchange="saveSchedule('${targetId}',${i})"> ${day}
+              </label>
+              <div style="display:flex;gap:.75rem;flex-wrap:wrap;align-items:center" id="exp-times-${i}" ${!sch.is_available ? 'style="opacity:.4;pointer-events:none"' : ''}>
+                <label style="font-size:.82rem">Início <input type="time" id="exp-st-${i}" value="${sch.start_time||'08:00'}" onchange="saveSchedule('${targetId}',${i})" style="padding:.3rem;border:1.5px solid var(--border);border-radius:var(--radius-sm)"></label>
+                <label style="font-size:.82rem">Fim <input type="time" id="exp-et-${i}" value="${sch.end_time||'18:00'}" onchange="saveSchedule('${targetId}',${i})" style="padding:.3rem;border:1.5px solid var(--border);border-radius:var(--radius-sm)"></label>
+              </div>
+            </div>`;
+          }).join('')}
+          <button class="btn btn-primary mt-2" style="margin-top:1rem" onclick="showToast('Expediente salvo!','success')">Salvar expediente</button>
+        </div></div>`;
+    }
+
+    function saveSchedule(attId, dayIndex) {
+      const isAvail = document.getElementById('exp-av-' + dayIndex).checked;
+      const timesDiv = document.getElementById('exp-times-' + dayIndex);
+      timesDiv.style.opacity = isAvail ? '1' : '.4';
+      timesDiv.style.pointerEvents = isAvail ? '' : 'none';
+      const schedules = db_getSchedules();
+      const idx = schedules.findIndex(s => s.attendant_id === attId && s.day_of_week === dayIndex);
+      const data = {
+        attendant_id: attId, day_of_week: dayIndex, is_available: isAvail,
+        start_time: document.getElementById('exp-st-' + dayIndex).value,
+        end_time: document.getElementById('exp-et-' + dayIndex).value,
+        break_start: null, break_end: null
+      };
+      if (idx >= 0) schedules[idx] = data; else schedules.push(data);
+      db_saveSchedules(schedules);
+    }
+
+    // ===== CLIENTES =====
+    function renderClientes() {
+      if (!user.isMainSystem) return;
+      const clients = db_getUsers().filter(u => !u.isSystem && !u.isMainSystem);
+      if (!clients.length) { document.getElementById('clientes-table').innerHTML = '<div class="empty-state"><p>Nenhum cliente cadastrado.</p></div>'; return; }
+      const rows = clients.map(c => `<tr>
+        <td>${c.name}</td><td>${c.email}</td><td>${c.phone}</td>
+        <td><span class="status-badge ${c.blocked ? 'status-cancelled' : 'status-scheduled'}">${c.blocked ? 'Bloqueado' : 'Ativo'}</span></td>
+        <td><div class="actions-cell">
+          <button class="btn btn-outline btn-sm" onclick="toggleBlock('${c.id}','${c.blocked}')">${c.blocked ? '🔓 Desbloquear' : '🔒 Bloquear'}</button>
+          <button class="btn btn-ghost btn-sm" style="color:var(--error)" onclick="confirmDeleteClient('${c.id}')">🗑 Excluir</button>
+        </div></td>
+      </tr>`).join('');
+      document.getElementById('clientes-table').innerHTML = `<table>
+        <thead><tr><th>Nome</th><th>E-mail</th><th>Telefone</th><th>Status</th><th>Ações</th></tr></thead>
+        <tbody>${rows}</tbody></table>`;
+    }
+
+    function toggleBlock(clientId, currentBlocked) {
+      const users = db_getUsers();
+      const idx = users.findIndex(u => u.id === clientId);
+      if (idx < 0) return;
+      users[idx].blocked = currentBlocked === 'true' ? false : true;
+      db_saveUsers(users);
+      showToast(users[idx].blocked ? 'Cliente bloqueado.' : 'Cliente desbloqueado.', 'info');
+      renderClientes();
+    }
+
+    function confirmDeleteClient(clientId) {
+      const hasScheduled = db_getAppointments().some(a => a.user_id === clientId && a.status === 'scheduled');
+      if (hasScheduled) { showToast('Não é possível excluir: cliente tem agendamentos confirmados.', 'error', 5000); return; }
+      const c = db_getUsers().find(u => u.id === clientId);
+      document.getElementById('delete-modal-title').textContent = 'Excluir cliente';
+      document.getElementById('delete-modal-msg').textContent = `Tem certeza que deseja excluir o cliente "${c ? c.name : ''}"? Esta ação não pode ser desfeita.`;
+      document.getElementById('confirm-delete-btn').onclick = function() {
+        db_saveUsers(db_getUsers().filter(u => u.id !== clientId));
+        closeModal('modal-confirm-delete'); showToast('Cliente excluído.', 'info'); renderClientes();
+      };
+      openModal('modal-confirm-delete');
+    }
+
+    // ===== FUNCIONÁRIOS =====
+    function renderFuncionarios() {
+      if (!user.isMainSystem) return;
+      const funcs = db_getUsers().filter(u => u.isSystem && !u.isMainSystem);
+      if (!funcs.length) { document.getElementById('funcionarios-table').innerHTML = '<div class="empty-state"><p>Nenhum funcionário cadastrado.</p></div>'; return; }
+      const rows = funcs.map(f => `<tr>
+        <td>${f.name}</td><td>${f.email}</td><td>${f.phone}</td><td>Atendente</td>
+        <td><div class="actions-cell">
+          <button class="btn btn-outline btn-sm" onclick="openFuncModal('${f.id}')">✏️ Editar</button>
+          <button class="btn btn-ghost btn-sm" style="color:var(--error)" onclick="confirmDeleteFunc('${f.id}')">🗑 Excluir</button>
+        </div></td>
+      </tr>`).join('');
+      document.getElementById('funcionarios-table').innerHTML = `<table>
+        <thead><tr><th>Nome</th><th>E-mail</th><th>Telefone</th><th>Cargo</th><th>Ações</th></tr></thead>
+        <tbody>${rows}</tbody></table>`;
+    }
+
+    function openFuncModal(funcId) {
+      document.getElementById('func-form').reset();
+      if (funcId) {
+        const f = db_getUsers().find(u => u.id === funcId);
+        if (!f) return;
+        document.getElementById('func-modal-title').textContent = 'Editar funcionário';
+        document.getElementById('func-id').value = f.id;
+        document.getElementById('func-name').value = f.name;
+        document.getElementById('func-email').value = f.email;
+        document.getElementById('func-phone').value = f.phone;
+        document.getElementById('func-pwd-group').style.display = 'none';
+      } else {
+        document.getElementById('func-modal-title').textContent = 'Novo funcionário';
+        document.getElementById('func-id').value = '';
+        document.getElementById('func-pwd-group').style.display = 'block';
+      }
+      openModal('modal-func');
+    }
+
+    document.getElementById('func-form').addEventListener('submit', function(e) {
+      e.preventDefault();
+      const id = document.getElementById('func-id').value;
+      const users = db_getUsers();
+      if (id) {
+        const idx = users.findIndex(u => u.id === id);
+        if (idx >= 0) {
+          users[idx].name = document.getElementById('func-name').value;
+          users[idx].phone = document.getElementById('func-phone').value;
+          db_saveUsers(users);
+          showToast('Funcionário atualizado!', 'success');
+        }
+      } else {
+        const email = document.getElementById('func-email').value.toLowerCase();
+        if (users.find(u => u.email === email)) { showToast('Este e-mail já está cadastrado.', 'error'); return; }
+        users.push({
+          id: generateId(), name: document.getElementById('func-name').value,
+          email, password: document.getElementById('func-pwd').value || '123456',
+          phone: document.getElementById('func-phone').value,
+          isSystem: true, isMainSystem: false, blocked: false, active: true,
+          photo_url: null, created_at: new Date().toISOString()
+        });
+        db_saveUsers(users);
+        showToast('Funcionário criado! Ele já pode fazer login.', 'success');
+      }
+      closeModal('modal-func');
+      renderFuncionarios();
+    });
+
+    function confirmDeleteFunc(funcId) {
+      const f = db_getUsers().find(u => u.id === funcId);
+      document.getElementById('delete-modal-title').textContent = 'Excluir funcionário';
+      document.getElementById('delete-modal-msg').textContent = `Tem certeza que deseja excluir o funcionário "${f ? f.name : ''}"? Esta ação não pode ser desfeita.`;
+      document.getElementById('confirm-delete-btn').onclick = function() {
+        db_saveUsers(db_getUsers().filter(u => u.id !== funcId));
+        closeModal('modal-confirm-delete'); showToast('Funcionário excluído.', 'info'); renderFuncionarios();
+      };
+      openModal('modal-confirm-delete');
+    }
+
+    // ===== PERFIL =====
+    function renderPerfil() {
+      const u = auth_refreshSession() || auth_getUser();
+      if (!u) return;
+      document.getElementById('perfil-avatar-initials').textContent = u.name.charAt(0).toUpperCase();
+      document.getElementById('perfil-name-display').textContent = u.name;
+      document.getElementById('perfil-role-display').textContent = u.isMainSystem ? 'Proprietária' : 'Atendente';
+      document.getElementById('perfil-name').value = u.name;
+      document.getElementById('perfil-email').value = u.email;
+      document.getElementById('perfil-phone').value = u.phone || '';
+    }
+
+    document.getElementById('perfil-form').addEventListener('submit', function(e) {
+      e.preventDefault();
+      const users = db_getUsers();
+      const idx = users.findIndex(u => u.id === user.id);
+      if (idx >= 0) {
+        users[idx].name = document.getElementById('perfil-name').value;
+        users[idx].phone = document.getElementById('perfil-phone').value;
+        db_saveUsers(users);
+        auth_refreshSession();
+        showToast('Dados atualizados com sucesso!', 'success');
+        renderPerfil();
+        renderHeader('gestao.html');
+      }
+    });
+
+    document.getElementById('pwd-form').addEventListener('submit', function(e) {
+      e.preventDefault();
+      const current = document.getElementById('pwd-current').value;
+      const newPwd = document.getElementById('pwd-new').value;
+      const confirm = document.getElementById('pwd-confirm').value;
+      document.getElementById('pwd-current-error').textContent = '';
+      document.getElementById('pwd-new-error').textContent = '';
+      const users = db_getUsers();
+      const userRec = users.find(u => u.id === user.id);
+      if (!userRec || userRec.password !== current) {
+        document.getElementById('pwd-current-error').textContent = 'Senha atual incorreta.'; return;
+      }
+      if (!newPwd || newPwd.length < 6) {
+        document.getElementById('pwd-new-error').textContent = 'Nova senha deve ter mínimo 6 caracteres.'; return;
+      }
+      if (newPwd !== confirm) {
+        document.getElementById('pwd-new-error').textContent = 'As senhas não coincidem.'; return;
+      }
+      const idx = users.findIndex(u => u.id === user.id);
+      users[idx].password = newPwd;
+      db_saveUsers(users);
+      document.getElementById('pwd-form').reset();
+      showToast('Senha alterada com sucesso!', 'success');
+    });
+
+    // Initial render
+    handleHash();
+    if (!window.location.hash) renderAppointments();
+  </script>
+</body>
+</html>
